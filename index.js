@@ -21,49 +21,49 @@ const MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
 // arbitrary command. Existing root-level scripts keep their exact names; the
 // phase 0A tooling lives under scripts/.
 const ALLOWED_SCRIPTS = Object.freeze({
-  'check_and_test.bat': 'check_and_test.bat',
-  'build_apk.bat': 'build_apk.bat',
-  'backup_git.bat': 'backup_git.bat',
-  'project_map.bat': 'project_map.bat',
-  'symbols_map.bat': 'symbols_map.bat',
-  'fast_check.bat': 'fast_check.bat',
-  'git_diff_summary.bat': 'git_diff_summary.bat',
-  'context_pack.bat': 'context_pack.bat',
-  'autofix.bat': 'autofix.bat',
-  'release_all.bat': 'release_all.bat',
-  spec_tracker: 'scripts/spec_tracker.bat',
-  gen_model_parts: 'scripts/gen_model_parts.bat',
-  gen_service_stub: 'scripts/gen_service_stub.bat',
-  gen_test_skeletons: 'scripts/gen_test_skeletons.bat',
-  check_sqlite_isolation: 'scripts/check_sqlite_isolation.bat',
-  check_protected_files: 'scripts/check_protected_files.bat',
-  state_snapshot: 'scripts/state_snapshot.bat',
-  test_failures: 'scripts/test_failures.bat',
-  scope_guard: 'scripts/scope_guard.bat',
-  api_outline: 'scripts/api_outline.bat',
-  gen_docs: 'scripts/gen_docs.bat',
-  bump_version: 'scripts/bump_version.bat',
+  'check_and_test.sh': 'check_and_test.sh',
+  'build_apk.sh': 'build_apk.sh',
+  'backup_git.sh': 'backup_git.sh',
+  'project_map.sh': 'project_map.sh',
+  'symbols_map.sh': 'symbols_map.sh',
+  'fast_check.sh': 'fast_check.sh',
+  'git_diff_summary.sh': 'git_diff_summary.sh',
+  'context_pack.sh': 'context_pack.sh',
+  'autofix.sh': 'autofix.sh',
+  'release_all.sh': 'release_all.sh',
+  spec_tracker: 'scripts/spec_tracker.sh',
+  gen_model_parts: 'scripts/gen_model_parts.sh',
+  gen_service_stub: 'scripts/gen_service_stub.sh',
+  gen_test_skeletons: 'scripts/gen_test_skeletons.sh',
+  check_sqlite_isolation: 'scripts/check_sqlite_isolation.sh',
+  check_protected_files: 'scripts/check_protected_files.sh',
+  state_snapshot: 'scripts/state_snapshot.sh',
+  test_failures: 'scripts/test_failures.sh',
+  scope_guard: 'scripts/scope_guard.sh',
+  api_outline: 'scripts/api_outline.sh',
+  gen_docs: 'scripts/gen_docs.sh',
+  bump_version: 'scripts/bump_version.sh',
 });
 
 // Public names in a stable order for the tool description and error messages.
 const SCRIPT_NAMES = Object.freeze(Object.keys(ALLOWED_SCRIPTS));
 
-// Generator scripts whose .bat understands --dry-run. run_script forwards the
+// Generator scripts whose .sh understands --dry-run. run_script forwards the
 // optional dryRun flag for these two only, so no other script ever receives an
 // argument it does not parse (an unknown flag makes those scripts exit 1).
 const DRY_RUN_SCRIPTS = Object.freeze(['gen_docs', 'gen_model_parts']);
 
-// v1.8.0: accept a script name with or without the ".bat" suffix. The frozen
+// Accept a script name with or without the ".sh" suffix. The frozen
 // map above keeps its historical keys (nothing is removed for backward
 // compatibility); aliases only add lookup forms, so "gen_docs" and
-// "gen_docs.bat" both resolve to the same canonical allowlist entry.
+// "gen_docs.sh" both resolve to the same canonical allowlist entry.
 const SCRIPT_ALIASES = (() => {
   const map = new Map();
   for (const name of SCRIPT_NAMES) {
-    const bare = name.replace(/\.bat$/i, '');
+    const bare = name.replace(/\.sh$/i, '');
     map.set(name, name);
     map.set(bare, name);
-    map.set(`${bare}.bat`, name);
+    map.set(`${bare}.sh`, name);
   }
   return map;
 })();
@@ -866,13 +866,13 @@ export function apply(ctx, _config) {
   // against a strict allowlist, so this can never become arbitrary execution.
   ctx.tools.register({
     name: 'run_script',
-    description: 'Run an allowlisted project helper .bat script from the Flutter project root and return the tail of its output. Script names are accepted with or without the ".bat" suffix.',
+    description: 'Run an allowlisted project helper .sh script from the Flutter project root and return the tail of its output. Script names are accepted with or without the ".sh" suffix.',
     parameters: {
       type: 'object',
       properties: {
         scriptName: {
           type: 'string',
-          description: `Exact script name, one of: ${SCRIPT_NAMES.join(', ')} (the ".bat" suffix is optional)`,
+          description: `Exact script name, one of: ${SCRIPT_NAMES.join(', ')} (the ".sh" suffix is optional)`,
           enum: [...ACCEPTED_SCRIPT_NAMES],
         },
         compact: {
@@ -894,7 +894,7 @@ export function apply(ctx, _config) {
         return `Error: scriptName is required. Allowed: ${SCRIPT_NAMES.join(', ')}.`;
       }
 
-      // Resolve the historical name and the optional ".bat" alias to exactly
+      // Resolve the historical name and the optional ".sh" alias to exactly
       // one canonical allowlist key. No model-supplied text reaches the path.
       const canonical = resolveScriptName(raw);
       if (!canonical) {
@@ -923,10 +923,10 @@ export function apply(ctx, _config) {
       }
 
       // The map value is a constant relative path; no model-supplied text ever
-      // reaches the command line. cmd.exe resolves the absolute path directly.
+      // reaches the command line. bash resolves the absolute path directly.
       const run = await runProcess(
-        process.env.ComSpec || 'cmd.exe',
-        ['/d', '/c', scriptPath, ...extraArgs],
+        'bash',
+        [scriptPath, ...extraArgs],
         {
           cwd: root,
           env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
@@ -1126,16 +1126,16 @@ export function apply(ctx, _config) {
       const root = findRoot(undefined, [PUBSPEC]);
       if (!root) return 'Error: no pubspec.yaml found upwards from the current directory.';
 
-      const scriptPath = path.join(root, 'scripts', 'bump_version.bat');
+      const scriptPath = path.join(root, 'scripts', 'bump_version.sh');
       if (!isFile(scriptPath)) {
         return `Error: script not found: ${displayPath(scriptPath, root)}.`;
       }
 
-      const args = ['/d', '/c', scriptPath, value];
+      const args = [scriptPath, value];
       if (dryRun === true) args.push('--dry-run');
 
       const run = await runProcess(
-        process.env.ComSpec || 'cmd.exe',
+        'bash',
         args,
         { cwd: root, env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, timeout: DEFAULT_TIMEOUT_MS },
       );
